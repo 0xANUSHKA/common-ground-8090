@@ -483,7 +483,7 @@ on('POST', 'suggest', async (req, res, me) => {
       if (!overlap.length && !prior?.count && !retrieval && !(jevFit >= 0.7)) continue; // a compatible schema alone is not evidence of need
       const evidence = [];
       if(retrieval)evidence.push({kind:'hydra-brief',source:`${company.name} · HydraDB workflow retrieval`,text:company.needs,score:retrieval.score,sourceId:retrieval.source});
-      if(jevFit >= 0.7)evidence.push({kind:'jev-workflow',source:`${company.name} · Jev workflow fit`,text:company.needs,score:jevFit});
+      if(jevFit >= 0.7)evidence.push({kind:'jev-workflow',source:`${company.name} · Jev workflow fit (${Math.round(jevFit*100)}%)`,text:company.needs,score:jevFit});
       if (overlap.length) evidence.push({ kind: 'company-brief', source: `${company.name} · shared workflow brief`, text: company.needs, matched: overlap });
       if (prior?.count) evidence.push({ kind: 'reuse', source: 'Recorded adoption', text: `Previously ${prior.e.kind === 'adapt' ? 'adapted' : 'downloaded'} ${prior.e.tool}.`, at: prior.e.at });
       const map = company.mapping?.binding;

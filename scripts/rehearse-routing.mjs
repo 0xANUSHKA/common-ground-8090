@@ -46,10 +46,12 @@ const counterfactual=await api(A,'suggest','POST',{orgId:from,toolId:tools.weath
 // Exercise the live handler's Jev branch with a deterministic API response and a brief with no matching keywords.
 await api('Mira Patel','orgs/'+decoys[0].id,'PATCH',{needs:'Book rooftop appointments between storms.'});
 const originalFetch=globalThis.fetch;
+const jevBriefs=[];
 process.env.TYPESAFE_API_KEY='rehearsal-only';
 globalThis.fetch=(url,options)=>{
  if(String(url)==='https://api.typesafe.ai/v1/systemone'){
   const state=JSON.parse(options.body).state;
+  jevBriefs.push(state.companyWorkflow);
   return Promise.resolve(Response.json({answers:{workflowFit:{type:'noul',noul:state.companyWorkflow.includes('rooftop')?0.91:0.1}}}));
  }
  return originalFetch(url,options);
@@ -58,6 +60,8 @@ try{
  const semantic=await api(A,'suggest','POST',{orgId:from,toolId:tools.weather.id});
  assert(semantic.suggestions.some(s=>s.user.name==='Mira Patel'&&s.evidence.some(e=>e.kind==='jev-workflow')));
  assert(semantic.method.includes('Jev workflow fit'));
+ assert(semantic.suggestions.find(s=>s.user.name==='Mira Patel').reasons.some(r=>r.includes('91%')));
+ assert(!jevBriefs.some(brief=>brief.includes('Plan outdoor work windows')),'Opted-out companies must not be sent to Jev');
 }finally{globalThis.fetch=originalFetch;delete process.env.TYPESAFE_API_KEY;}
 await api('Mira Patel','orgs/'+decoys[0].id,'PATCH',{needs:'Reconcile subscription invoices against receipts and identify unpaid balances.'});
 await api('Rae Chen','me','PATCH',{pref:{mode:'portfolio',muted:[]}});
