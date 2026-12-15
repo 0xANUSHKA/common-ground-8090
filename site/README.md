@@ -1,5 +1,7 @@
 # Common Ground site
 
+To enable semantic recipient matching, set `TYPESAFE_API_KEY` in the server environment. The `POST /api/suggest` handler sends the checked tool's name and description plus each eligible company's admin-authored workflow brief to TypeSafe's `jev-latest` System One API. A Noul probability of at least 0.7 supplies workflow-fit evidence and contributes to the ranking. Permission checks and author approval still govern sharing. Without the key, or if the API is unavailable, existing keyword, reuse and optional HydraDB signals continue to work. The key stays server-side.
+
 The public site, sign-in and dashboard. Plain HTML, CSS and ES modules: no build step. Live at
 https://common-ground-theta.vercel.app.
 

@@ -32,7 +32,7 @@ flowchart LR
   D --> X[Verify source hash; run locally]
 ```
 
-There is **no separate Jev integration/classifier** in the repository. Recommendations use permission-filtered workflow keywords and recorded reuse, augmented by HydraDB retrieval when configured and above its threshold. Hydra is not the permission authority. Names/evidence are returned only for eligible suggestions. Same-company and cross-company grants both exist.
+Recommendations use permission-filtered workflow keywords and recorded reuse, augmented by HydraDB retrieval when configured and above its threshold. When `TYPESAFE_API_KEY` is configured, Jev evaluates whether the tool addresses each eligible company's workflow brief. Its Noul probability contributes to ranking and can provide evidence of a match despite different wording. The isolated rehearsal uses a mocked Jev response to verify this branch and checks the keyword/reuse fallback without external services. Names/evidence are returned only for eligible suggestions. Same-company and cross-company grants both exist.
 
 The implementation identifies need mainly at **company level**, then recommends eligible people in that company; it does not yet model each employee's individual tasks. It ranks declared descriptions and evidence, not arbitrary code semantics. A matching schema alone is not evidence of usefulness. The result is a recommendation, never an automatic share.
 

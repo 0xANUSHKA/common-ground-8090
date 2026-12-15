@@ -12,6 +12,7 @@ const out=repo+'.local/routing-rehearsal/';
 await mkdir(out,{recursive:true});
 // This fixture deliberately tests the keyword/reuse fallback, not live Hydra quality.
 delete process.env.HYDRADB_API_KEY;
+delete process.env.TYPESAFE_API_KEY;
 const site=await start({port:0,quiet:true}),sessions={},projects=JSON.parse(await readFile(repo+'extension/dist/projects.json','utf8'));
 const manifest=p=>({...p,source:undefined,cases:undefined});
 const hash=p=>createHash('sha256').update(p.source).digest('hex');
@@ -42,6 +43,22 @@ const before=await api(C,'shared?companyId='+to);assert(!before.shared.some(s=>s
 // Change only a brief: membership stays fixed, and the real matcher must change its answer.
 await api('Mira Patel','orgs/'+decoys[0].id,'PATCH',{needs:'Find wind and rain work windows under duration limits.'});
 const counterfactual=await api(A,'suggest','POST',{orgId:from,toolId:tools.weather.id});assert(counterfactual.suggestions.some(s=>s.user.name==='Mira Patel'));
+// Exercise the live handler's Jev branch with a deterministic API response and a brief with no matching keywords.
+await api('Mira Patel','orgs/'+decoys[0].id,'PATCH',{needs:'Book rooftop appointments between storms.'});
+const originalFetch=globalThis.fetch;
+process.env.TYPESAFE_API_KEY='rehearsal-only';
+globalThis.fetch=(url,options)=>{
+ if(String(url)==='https://api.typesafe.ai/v1/systemone'){
+  const state=JSON.parse(options.body).state;
+  return Promise.resolve(Response.json({answers:{workflowFit:{type:'noul',noul:state.companyWorkflow.includes('rooftop')?0.91:0.1}}}));
+ }
+ return originalFetch(url,options);
+};
+try{
+ const semantic=await api(A,'suggest','POST',{orgId:from,toolId:tools.weather.id});
+ assert(semantic.suggestions.some(s=>s.user.name==='Mira Patel'&&s.evidence.some(e=>e.kind==='jev-workflow')));
+ assert(semantic.method.includes('Jev workflow fit'));
+}finally{globalThis.fetch=originalFetch;delete process.env.TYPESAFE_API_KEY;}
 await api('Mira Patel','orgs/'+decoys[0].id,'PATCH',{needs:'Reconcile subscription invoices against receipts and identify unpaid balances.'});
 await api('Rae Chen','me','PATCH',{pref:{mode:'portfolio',muted:[]}});
 const eligible=await api(A,'suggest','POST',{orgId:from,toolId:tools.weather.id});assert(eligible.suggestions.some(s=>s.user.name==='Rae Chen'));
@@ -61,7 +78,7 @@ const tighter=await worker({source:downloaded.files['inspector.js'],input:{...pr
 assert.equal(tighter.report.metrics[0].value,0);
 const other=await fetch(site.url+`/api/tools/${tools.weather.id}/package?companyId=${to}`,{headers:{cookie:sessions.Outsider}});assert.equal(other.status,404);
 await api(A,'grants/'+grant.id,'DELETE');
-console.log('PASS: 28 project checks; one relevant recipient; brief change changes matching; opt-out wins; recommendation grants no access; approved package runs unchanged; unrelated account denied.');
+console.log('PASS: 28 project checks; Jev semantic match with mocked response; brief change changes matching; opt-out wins; recommendation grants no access; approved package runs unchanged; unrelated account denied.');
 console.log('Prepared 5 fictional company workspaces. No production records changed.');
 if(process.argv.includes('--serve')){
  console.log('Anushka: '+site.url+'/dev-login?as='+encodeURIComponent(A)+'&next='+encodeURIComponent(`/dashboard/#/${from}/tools/${tools.weather.id}`));

@@ -4,7 +4,7 @@ Read **docs/REHEARSAL-AND-CAPTURE.md** first. Install **0.1.6**, run `npm run pa
 
 **Connor's next task:** record his real receiving flow while Anushka approves one fresh weather share: correct company → Refresh companies → shared tool → Open in editor → Save project here → NEW editor window → Common Ground: Open Start → Opened from Common Ground → Open project → Run project → wind 8 to 4 → Run project → source hash. Use Shift-Command-5 or `scripts/demo-capture/record.sh`. Keep 3 seconds of stillness around actions. Transfer the raw MP4 to Anushka via AirDrop; do not commit footage. The repo includes a trim/assembly helper. Do not submit the mock rehearsal as live product proof.
 
-**Selective matcher:** no separate Jev classifier. Real permissions + company workflow briefs + recorded reuse + optional Hydra retrieval. `node scripts/rehearse-routing.mjs --serve` creates a safe isolated five-company browser rehearsal and verifies that unrelated/opted-out recipients are excluded. These fictional companies are not added to production. Company labels in the mock are Saildrone (demo)/Palmetto (demo), based on public business context; production Pelagic/Helioforge need not be recreated.
+**Selective matcher:** real permissions + company workflow briefs + recorded reuse + optional Hydra retrieval and Jev workflow fit when `TYPESAFE_API_KEY` is configured. `node scripts/rehearse-routing.mjs --serve` creates a safe isolated five-company browser rehearsal and verifies that unrelated/opted-out recipients are excluded. These fictional companies are not added to production. Company labels in the mock are Saildrone (demo)/Palmetto (demo), based on public business context; production Pelagic/Helioforge need not be recreated.
 
 ---
 

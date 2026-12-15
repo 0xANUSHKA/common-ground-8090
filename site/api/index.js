@@ -6,6 +6,7 @@ import { cmd, pipeline, getJSON, setJSON, getMany, kvReady } from './_kv.js';
 import { createHash } from 'node:crypto';
 import { INSPECTOR } from './_demo-tool.js';
 import {hydraReady,syncCompanyBrief,lookupCompanyBrief} from './_hydra.js';
+import {judgeWorkflowFit,jevReady} from './_jev.js';
 import { authReady, sessionUser, startSession, endSession, googleStart, googleFinish, safeNext, extensionToken } from './_auth.js';
 
 const DAY = 86400000;
@@ -456,33 +457,44 @@ on('POST', 'suggest', async (req, res, me) => {
   const fund = org.fundId && await getJSON(K.org(org.fundId));
   const history = (await cmd('LRANGE', K.reuse(fund?.id || org.id), 0, 199)).map(x => JSON.parse(x));
   const peers = fund ? (await getMany((await cmd('SMEMBERS', K.fundcos(fund.id))).map(K.org))).filter(c => c && c.id !== org.id) : [];
-  const out = [];let hydraUsed=false;
+  const out = [];let hydraUsed=false,jevUsed=false;
   for (const company of [org, ...peers]) {
     const portfolio = company.id !== org.id;
     const users = (await getMany(Object.keys(await members(company.id)).map(K.user))).filter(Boolean);
-    let retrieval,lookedUp=false;
+    let retrieval,jevFit,lookedUp=false;
     for (const u of users) {
       if (u.id === me.id || already.has(`${u.id}:${company.id}`)) continue;
       const target = { userId: u.id, ...(portfolio ? { companyId: company.id } : {}) };
       const grant = { toolId: candidate.id, issuer: me.id, scope: portfolio ? 'portfolio' : 'team', target: { type: 'user', ...target }, expiresAt: new Date(Date.now() + DAY).toISOString() };
       // Eligibility is checked before returning names, workflow evidence, or ranking.
       if (!(await grantReaches(grant, u.id, { [candidate.id]: candidate }))) continue;
-      if(!lookedUp){lookedUp=true;retrieval=await lookupCompanyBrief(company,`${b.name||tool?.name||''} ${b.text||tool?.description||''}`).catch(()=>null);if(retrieval)hydraUsed=true;}
+      if(!lookedUp){
+        lookedUp=true;
+        const description=`${b.name||tool?.name||''} ${b.text||tool?.description||''}`.trim();
+        [retrieval,jevFit]=await Promise.all([
+          lookupCompanyBrief(company,description).catch(()=>null),
+          judgeWorkflowFit(company,description).catch(()=>null),
+        ]);
+        if(retrieval)hydraUsed=true;
+        if(jevFit!==null)jevUsed=true;
+      }
       const overlap = [...words(company.needs)].filter(w => about.has(w));
       const prior = history.filter(e => e.uid === u.id && e.to?.id === company.id).map(e => ({ e, count: [...words(e.tool)].filter(w => about.has(w)).length })).sort((a,b) => b.count-a.count)[0];
-      if (!overlap.length && !prior?.count && !retrieval) continue; // a compatible schema alone is not evidence of need
+      if (!overlap.length && !prior?.count && !retrieval && !(jevFit >= 0.7)) continue; // a compatible schema alone is not evidence of need
       const evidence = [];
       if(retrieval)evidence.push({kind:'hydra-brief',source:`${company.name} · HydraDB workflow retrieval`,text:company.needs,score:retrieval.score,sourceId:retrieval.source});
+      if(jevFit >= 0.7)evidence.push({kind:'jev-workflow',source:`${company.name} · Jev workflow fit`,text:company.needs,score:jevFit});
       if (overlap.length) evidence.push({ kind: 'company-brief', source: `${company.name} · shared workflow brief`, text: company.needs, matched: overlap });
       if (prior?.count) evidence.push({ kind: 'reuse', source: 'Recorded adoption', text: `Previously ${prior.e.kind === 'adapt' ? 'adapted' : 'downloaded'} ${prior.e.tool}.`, at: prior.e.at });
       const map = company.mapping?.binding;
       const reasons = [...evidence.map(e => `${e.source}: ${e.text}`), candidate.contract === 'decision-report/v1' ? 'Shared input contract: decision-report/v1; the recipient supplies their own inputs.' : portfolio && map ? `Compatible mapping: ${map.timeColumn} → time; ${map.signalColumn} → value.` : 'Same company; receiving is enabled.'];
-      out.push({ kind: 'person', target, user: pub(u), company: { id: company.id, name: company.name, iconUrl: company.iconUrl }, portfolio, score: overlap.length + (prior?.count || 0) * 2 + (retrieval?.score||0), reasons, evidence, basis: 'workflow-and-reuse' });
+      out.push({ kind: 'person', target, user: pub(u), company: { id: company.id, name: company.name, iconUrl: company.iconUrl }, portfolio, score: overlap.length + (prior?.count || 0) * 2 + (retrieval?.score||0) + (jevFit >= 0.7 ? jevFit : 0), reasons, evidence, basis: 'workflow-and-reuse' });
     }
   }
   out.sort((a,b) => b.score-a.score || a.user.id.localeCompare(b.user.id));
   const limit = Math.min(3, Math.max(1, Number(fund?.settings?.maxOpenOffers) || 2));
-  return { standard: STANDARD.name, suggestions: out.slice(0,limit), method: hydraUsed?'Permission-filtered HydraDB retrieval, workflow keywords and recorded reuse.':'Permission-filtered workflow keywords and recorded reuse; no model inference.', note: out.length ? 'Suggestions are optional. Review the evidence before sharing this version.' : 'No evidenced match among eligible people. A company admin can add a shared workflow brief in Get started. A matching schema alone is not enough.' };
+  const signals = [jevUsed ? 'Jev workflow fit' : null, hydraUsed ? 'HydraDB retrieval' : null, 'workflow keywords', 'recorded reuse'].filter(Boolean);
+  return { standard: STANDARD.name, suggestions: out.slice(0,limit), method: `Permission-filtered ${signals.join(', ')}.${jevReady() && !jevUsed ? ' Jev was unavailable or had no eligible brief.' : ''}`, note: out.length ? 'Suggestions are optional. Review the evidence before sharing this version.' : 'No evidenced match among eligible people. A company admin can add a shared workflow brief in Get started. A matching schema alone is not enough.' };
 });
 
 // someone downloaded or adapted a tool they can see: counts toward reuse, for the tool's company, theirs and the fund
